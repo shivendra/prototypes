@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #2a2a3a;
+    --x-color: #ff6b4a;
+    --x-glow: rgba(255, 107, 74, 0.4);
+    --o-color: #4af0ff;
+    --o-glow: rgba(74, 240, 255, 0.4);
+    --text: #e8e8f0;
+    --text-dim: #6a6a80;
+    --win-glow: rgba(255, 215, 0, 0.5);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: 
+      radial-gradient(ellipse at 20% 50%, rgba(255, 107, 74, 0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 50%, rgba(74, 240, 255, 0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 0%, rgba(120, 80, 255, 0.03) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .noise {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+    animation: fadeIn 0.8s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 1px;
+  }
+
+  .score-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+
+  .score-block.x { border-color: rgba(255, 107, 74, 0.3); }
+  .score-block.o { border-color: rgba(74, 240, 255, 0.3); }
+  .score-block.x .label { color: var(--x-color); }
+  .score-block.o .label { color: var(--o-color); }
+  .score-block .value {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .score-block.active {
+    transform: scale(1.05);
+  }
+  .score-block.active.x {
+    box-shadow: 0 0 20px var(--x-glow);
+    border-color: var(--x-color);
+  }
+  .score-block.active.o {
+    box-shadow: 0 0 20px var(--o-glow);
+    border-color: var(--o-color);
+  }
+
+  .draws {
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  .message {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-dim);
+    transition: all 0.3s ease;
+  }
+
+  .message.highlight-x { color: var(--x-color); text-shadow: 0 0 20px var(--x-glow); }
+  .message.highlight-o { color: var(--o-color); text-shadow: 0 0 20px var(--o-glow); }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 6px;
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .cell {
+    width: 110px;
+    height: 110px;
+    background: var(--bg);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s ease;
+    overflow: hidden;
+  }
+
+  .cell::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(255,255,255,0.03), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .cell:hover::before { opacity: 1; }
+
+  .cell:hover:not(.taken) {
+    background: #14141e;
+    transform: scale(1.02);
+  }
+
+  .cell.taken { cursor: default; }
+
+  .cell .mark {
+    font-size: 48px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    opacity: 0;
+    transform: scale(0.5) rotate(-10deg);
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cell .mark.show {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  .cell .mark.x-mark { color: var(--x-color); text-shadow: 0 0 30px var(--x-glow); }
+  .cell .mark.o-mark { color: var(--o-color); text-shadow: 0 0 30px var(--o-glow); }
+
+  .cell.win-cell {
+    animation: winPulse 1s ease infinite;
+  }
+  .cell.win-cell .mark { transform: scale(1.15); }
+
+  @keyframes winPulse {
+    0%, 100% { background: var(--bg); }
+    50% { background: #1a1a28; }
+  }
+
+  .mode-toggle {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .mode-btn {
+    padding: 8px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 0.5px;
+  }
+
+  .mode-btn.active {
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  .mode-btn:hover:not(.active) { color: var(--text); }
+
+  .reset-btn {
+    padding: 10px 28px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 1px;
+  }
+
+  .reset-btn:hover {
+    border-color: var(--text-dim);
+    color: var(--text);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+
+  .bottom-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .difficulty {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+
+  .difficulty.hidden { opacity: 0; pointer-events: none; }
+
+  .diff-btn {
+    padding: 8px 14px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+
+  .diff-btn.active {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .diff-btn:hover:not(.active) { color: var(--text); }
+
+  @media (max-width: 480px) {
+    .cell { width: 90px; height: 90px; }
+    .cell .mark { font-size: 38px; }
+    .status-bar { gap: 12px; }
+    .score-block { padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="container">
+  <h1>Tic Tac Toe</h1>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" onclick="setMode('ai')">vs Computer</button>
+    <button class="mode-btn" onclick="setMode('pvp')">2 Players</button>
+  </div>
+
+  <div class="status-bar">
+    <div class="score-block x active" id="score-x">
+      <span class="label">X</span>
+      <span class="value" id="x-val">0</span>
+    </div>
+    <span class="draws" id="draw-val">0 draws</span>
+    <div class="score-block o" id="score-o">
+      <span class="label">O</span>
+      <span class="value" id="o-val">0</span>
+    </div>
+  </div>
+
+  <div class="message" id="message">Your turn — play X</div>
+
+  <div class="board" id="board"></div>
+
+  <div class="bottom-row">
+    <div class="difficulty" id="difficulty">
+      <button class="diff-btn" onclick="setDiff('easy')">Easy</button>
+      <button class="diff-btn active" onclick="setDiff('medium')">Medium</button>
+      <button class="diff-btn" onclick="setDiff('hard')">Hard</button>
+    </div>
+    <button class="reset-btn" onclick="resetScores()">Reset Scores</button>
+  </div>
+</div>
+
+<script>
+  const WIN_COMBOS = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill('');
+  let currentPlayer = 'X';
+  let gameOver = false;
+  let mode = 'ai';
+  let difficulty = 'medium';
+  let scores = { X: 0, O: 0, draw: 0 };
+  let aiThinking = false;
+
+  const boardEl = document.getElementById('board');
+  const messageEl = document.getElementById('message');
+
+  function createBoard() {
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.index = i;
+      cell.innerHTML = '<span class="mark"></span>';
+      cell.addEventListener('click', () => handleClick(i));
+      boardEl.appendChild(cell);
+    }
+  }
+
+  function handleClick(i) {
+    if (board[i] || gameOver || aiThinking) return;
+    if (mode === 'ai' && currentPlayer === 'O') return;
+    makeMove(i);
+    if (mode === 'ai' && !gameOver && currentPlayer === 'O') {
+      aiThinking = true;
+      setTimeout(aiMove, 350);
+    }
+  }
+
+  function makeMove(i) {
+    board[i] = currentPlayer;
+    const cell = boardEl.children[i];
+    const mark = cell.querySelector('.mark');
+    mark.textContent = currentPlayer;
+    mark.className = `mark show ${currentPlayer === 'X' ? 'x-mark' : 'o-mark'}`;
+    cell.classList.add('taken');
+
+    const win = checkWin(currentPlayer);
+    if (win) {
+      gameOver = true;
+      scores[currentPlayer]++;
+      updateScores();
+      highlightWin(win);
+      setMessage(`${currentPlayer} wins!`, currentPlayer);
+      return;
+    }
+    if (board.every(c => c)) {
+      gameOver = true;
+      scores.draw++;
+      updateScores();
+      setMessage("It's a draw!", null);
+      return;
+    }
+    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+    updateTurnIndicator();
+    if (mode === 'pvp') {
+      setMessage(`${currentPlayer}'s turn`, null);
+    } else {
+      setMessage(currentPlayer === 'X' ? "Your turn — play X" : "Computer thinking…", null);
+    }
+  }
+
+  function checkWin(p) {
+    for (const combo of WIN_COMBOS) {
+      if (combo.every(i => board[i] === p)) return combo;
+    }
+    return null;
+  }
+
+  function highlightWin(combo) {
+    combo.forEach(i => boardEl.children[i].classList.add('win-cell'));
+  }
+
+  function setMessage(text, winner) {
+    messageEl.textContent = text;
+    messageEl.className = 'message';
+    if (winner === 'X') messageEl.classList.add('highlight-x');
+    else if (winner === 'O') messageEl.classList.add('highlight-o');
+  }
+
+  function updateScores() {
+    document.getElementById('x-val').textContent = scores.X;
+    document.getElementById('o-val').textContent = scores.O;
+    document.getElementById('draw-val').textContent = `${scores.draw} draw${scores.draw !== 1 ? 's' : ''}`;
+  }
+
+  function updateTurnIndicator() {
+    document.getElementById('score-x').classList.toggle('active', currentPlayer === 'X');
+    document.getElementById('score-o').classList.toggle('active', currentPlayer === 'O');
+  }
+
+  // AI
+  function aiMove() {
+    let move;
+    if (difficulty === 'easy') move = easyMove();
+    else if (difficulty === 'medium') move = Math.random() < 0.6 ? bestMove() : easyMove();
+    else move = bestMove();
+    makeMove(move);
+    aiThinking = false;
+  }
+
+  function easyMove() {
+    const empty = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  function bestMove() {
+    let best = -Infinity, move = -1;
+    for (let i = 0; i < 9; i++) {
+      if (board[i]) continue;
+      board[i] = 'O';
+      let score = minimax(board, 0, false, -Infinity, Infinity);
+      board[i] = '';
+      if (score > best) { best = score; move = i; }
+    }
+    return move;
+  }
+
+  function minimax(b, depth, isMax, alpha, beta) {
+    if (checkWin('O')) return 10 - depth;
+    if (checkWin('X')) return depth - 10;
+    if (b.every(c => c)) return 0;
+
+    if (isMax) {
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue;
+        b[i] = 'O';
+        best = Math.max(best, minimax(b, depth + 1, false, alpha, beta));
+        b[i] = '';
+        alpha = Math.max(alpha, best);
+        if (beta <= alpha) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue;
+        b[i] = 'X';
+        best = Math.min(best, minimax(b, depth + 1, true, alpha, beta));
+        b[i] = '';
+        beta = Math.min(beta, best);
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+  }
+
+  // Controls
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('.mode-btn').forEach((btn, i) => {
+      btn.classList.toggle('active', (i === 0 && m === 'ai') || (i === 1 && m === 'pvp'));
+    });
+    document.getElementById('difficulty').classList.toggle('hidden', m === 'pvp');
+    newGame();
+  }
+
+  function setDiff(d) {
+    difficulty = d;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.textContent.toLowerCase() === d);
+    });
+    newGame();
+  }
+
+  function newGame() {
+    board = Array(9).fill('');
+    currentPlayer = 'X';
+    gameOver = false;
+    aiThinking = false;
+    createBoard();
+    updateTurnIndicator();
+    setMessage(mode === 'pvp' ? "X's turn" : "Your turn — play X", null);
+  }
+
+  function resetScores() {
+    scores = { X: 0, O: 0, draw: 0 };
+    updateScores();
+    newGame();
+  }
+
+  // Auto new game after win/draw
+  boardEl.addEventListener('click', () => {
+    if (gameOver) setTimeout(newGame, 600);
+  });
+
+  // Init
+  createBoard();
+</script>
+</body>
+</html>
